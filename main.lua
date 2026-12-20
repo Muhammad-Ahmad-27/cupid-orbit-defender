@@ -39,8 +39,37 @@ function love.update(dt)
     local by = wnum.py + wnum.orbr * (math.sin(ang))
     local vx = math.cos(ang) * wnum.bv
     local vy = math.sin(ang) * wnum.bv
-    table.insert(shot, #shot + 1, {bx, by, vx, vy})
+    if (gun.cur == 2) then
+      vx = vx - 100 * math.cos(ang)
+      vy = vy - 100 * math.sin(ang)
+    end
+
+    if (gun.cur == 3) then
+      vx = vx - 250 * math.cos(ang)
+      vy = vy - 250 * math.sin(ang)
+    end
+
+    table.insert(shot, #shot + 1, {bx, by, vx, vy, (gun.cur == 3)})
     gun.cd[gun.cur] = gun.cdv[gun.cur]
+
+    if gun.cur == 2 then
+      ang = wnum.gang + math.pi * (2 / 3) * (gun.cur - 1)
+      bx = wnum.px + wnum.orbr * (math.cos(ang))
+      by = wnum.py + wnum.orbr * (math.sin(ang))
+      ang = ang - math.rad(15)
+      vx = math.cos(ang) * (wnum.bv - 100)
+      vy = math.sin(ang) * (wnum.bv - 100)
+      table.insert(shot, #shot + 1, {bx, by, vx, vy, false})
+
+      ang = wnum.gang + math.pi * (2 / 3) * (gun.cur - 1)
+      bx = wnum.px + wnum.orbr * (math.cos(ang))
+      by = wnum.py + wnum.orbr * (math.sin(ang))
+      ang = ang + math.rad(15)
+      vx = math.cos(ang) * (wnum.bv - 100)
+      vy = math.sin(ang) * (wnum.bv - 100)
+      table.insert(shot, #shot + 1, {bx, by, vx, vy, false})
+    end
+
   end
 
   -- Bullet
@@ -101,10 +130,15 @@ function love.draw()
   -- 3: vx
   -- 4: vy
 
-
   love.graphics.setColor(1, 1, 0)
   for i = 1, #shot do
-    love.graphics.circle("fill", shot[i][1], shot[i][2], wnum.br)
+    love.graphics.setColor(1, 1, 0)
+    local rad = wnum.br
+    if (shot[i][5] == true) then
+      rad = rad * 4
+      love.graphics.setColor(1, 0.65, 0)
+    end
+    love.graphics.circle("fill", shot[i][1], shot[i][2], rad)
   end
 
 end
