@@ -8,6 +8,7 @@ local wnum = {
   php = 5,
   gang = 0,
   gr = 10,
+  cur = 0,
   rot = math.rad(120)
 }
 
@@ -16,7 +17,8 @@ function love.load()
 end
 
 function love.update(dt)
-
+  wnum.gang = wnum.gang + wnum.rot * dt
+  wnum.gang = wnum.gang % (2 * math.pi)
 end
 
 function love.draw()
@@ -32,15 +34,39 @@ function love.draw()
 
   -- Guns
   love.graphics.setColor(1, 0, 0)
-  local g1x = wnum.px + wnum.orbr * math.cos(wnum.gang)
-  local g1y = wnum.py + wnum.orbr * math.sin(wnum.gang)
-  local g2x = wnum.px + wnum.orbr * math.cos(wnum.gang + math.pi * (2 / 3))
-  local g2y = wnum.py + wnum.orbr * math.sin(wnum.gang + math.pi * (2 / 3))
-  local g3x = wnum.px + wnum.orbr * math.cos(wnum.gang + math.pi * (1 + 1 / 3))
-  local g3y = wnum.py + wnum.orbr * math.sin(wnum.gang + math.pi * (1 + 1 / 3))
-  love.graphics.circle("fill", g1x, g1y, wnum.gr)
-  love.graphics.circle("fill", g2x, g2y, wnum.gr)
-  love.graphics.circle("fill", g3x, g3y, wnum.gr)
 
+  for i = 0, 2 do
+    if (i == wnum.cur) then
+      love.graphics.setColor(1, 0, 0)
+    else
+      love.graphics.setColor(0, 0, 1)
+    end
+    gx = wnum.px + wnum.orbr * math.cos(wnum.gang + math.pi * (2 / 3) * i)
+    gy = wnum.py + wnum.orbr * math.sin(wnum.gang + math.pi * (2 / 3) * i)
+    love.graphics.circle("fill", gx, gy, wnum.gr)
+  end
+end
 
+function love.keypressed(key)
+  if (key == "q") then
+    wnum.cur = wnum.cur + 2
+  end 
+
+  if (key == "e") then
+    wnum.cur = wnum.cur + 1
+  end
+
+  if (key == "1") then
+    wnum.cur = 1
+  end
+
+  if (key == "2") then
+    wnum.cur = 2
+  end
+
+  if (key == "3") then
+    wnum.cur = 3
+  end
+
+  wnum.cur = wnum.cur % 3
 end
