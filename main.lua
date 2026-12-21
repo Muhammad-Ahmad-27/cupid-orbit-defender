@@ -78,27 +78,36 @@ local C = {
   [2] = {
     hp = 1,
     dmg = 1,
-    score = 10,
-    rad = 17,
-    v = 65
+    score = 20,
+    rad = 12,
+    v = 120
   },
 
   -- Reinforced Asteroid
   [3] = {
-    hp = 1,
-    dmg = 1,
-    score = 10,
-    rad = 17,
-    v = 65
+    hp = 3,
+    dmg = 2,
+    score = 35,
+    rad = 20,
+    v = 45
   },
 
   -- Splitter
   [4] = {
-    hp = 1,
+    hp = 2,
     dmg = 1,
-    score = 10,
-    rad = 17,
-    v = 65
+    score = 18,
+    rad = 18,
+    v = 70
+  },
+
+  -- Broken Splitter
+  [5] = {
+    hp = 1,
+    v = 95,
+    dmg = 1,
+    score = 5,
+    rad = 10
   }
 }
 
@@ -143,6 +152,11 @@ function love.load()
 end
 
 function love.update(dt)
+
+  if (P.hp == 0) then
+    return
+  end
+  
   -- Update Gun Position and Cooldown
   G.ang = G.ang + G.v * dt
   for i = 1, 3 do
@@ -220,14 +234,45 @@ function love.update(dt)
     local len = math.sqrt(dx * dx + dy * dy)
 
     if (len - C[C.avl[i][5]].rad <= P.rad) then
+      P.hp = math.max(0, P.hp - C[C.avl[i][5]].dmg)
       C.avl[i][7] = false
     end
   end
+
+  -- Bullet hits enemy
+  for i = 1, #B.avl do
+    if B.avl[i][6] then
+      for j = 1, #C.avl do
   
+        local typ = B.avl[i][5]
+        local overlap = cupid.circlesOverlap(
+          B.avl[i][1], B.avl[i][2], B[typ].rad,
+          C.avl[j][1], C.avl[j][2], C[C.avl[j][5]].rad
+        )
+        if (C.avl[j][7] and overlap) then
+          B.avl[i][6] = false
+          C.avl[j][6] = math.max(0, C.avl[j][6] - B[typ].dmg)
+          if (C.avl[j][6] == 0) then
+            C.avl[j][7] = false
+          end
+          break
+        end
+      end
+    end
+  end
+
 end
 
 function love.draw()
+
   love.graphics.clear(0, 0, 0)
+    
+  -- Stop if GameOver
+  if (P.hp == 0) then
+    love.graphics.setColor(1, 1, 1)
+    love.graphics.print("Game Over", 0, 0)
+    return
+  end
 
   -- Planet
   love.graphics.setColor(P.col)
@@ -237,11 +282,13 @@ function love.draw()
   love.graphics.setColor(P.ocol)
   love.graphics.circle("line", P.x, P.y, P.orad)
 
-  -- Print Cooldowns
+  -- Print Debugs
   for i = 1, 3 do
     local cd = (math.floor(G.cd[i] * 100)) / 100
     love.graphics.print("Gun " .. i .. ": " .. cd, 0, (i - 1) * 20)
   end
+
+  love.graphics.print("Planet HP: " .. P.hp, 0, 60)
 
   -- Guns
   for i = 1, 3 do
@@ -269,11 +316,15 @@ function love.draw()
     local typ = C.avl[i][5]
     love.graphics.circle("fill", C.avl[i][1], C.avl[i][2], C[typ].rad)
   end
-  
+
 end
 
 function love.keypressed(key)
 
+  if (P.hp == 0) then
+    return
+  end
+  
   -- Chnage active Gun
   if (key == "e") then
     G.cur = (G.cur % 3) + 1
