@@ -2,7 +2,8 @@ local cupid = require("cupid")
 
 local U = {
   w = 1280,
-  h = 720
+  h = 720,
+  score = 0
 }
 
 local P = {
@@ -71,7 +72,8 @@ local C = {
     dmg = 1,
     score = 10,
     rad = 17,
-    v = 65
+    v = 65,
+    col = {0.72, 0.68, 0.62}
   },
 
   -- Comet
@@ -80,7 +82,8 @@ local C = {
     dmg = 1,
     score = 20,
     rad = 12,
-    v = 120
+    v = 120,
+    col = {0.75, 0.92, 1}
   },
 
   -- Reinforced Asteroid
@@ -89,16 +92,18 @@ local C = {
     dmg = 2,
     score = 35,
     rad = 20,
-    v = 45
+    v = 45,
+    col = {0.48, 0.36, 0.24}
   },
 
   -- Splitter
   [4] = {
     hp = 2,
     dmg = 1,
-    score = 18,
+    score = 30,
     rad = 18,
-    v = 70
+    v = 70,
+    col = {0.92, 0.38, 0.48}
   },
 
   -- Broken Splitter
@@ -107,7 +112,8 @@ local C = {
     v = 95,
     dmg = 1,
     score = 5,
-    rad = 10
+    rad = 10,
+    col = {1, 0.72, 0.62}
   }
 }
 
@@ -147,6 +153,46 @@ function spawn()
   table.insert(C.avl, #C.avl + 1, {x, y, vx, vy, typ, C[typ].hp, true})
 end
 
+function explode(x, y)
+  local n = #C.avl
+  for i = 1, n do
+    if (C.avl[i][7]) then
+      local typ = C.avl[i][5]
+      local overlap = cupid.circlesOverlap(
+        x, y, 65,
+        C.avl[i][1], C.avl[i][2], C[typ].rad
+      )
+
+      if overlap then
+        C.avl[i][6] = math.max(0, C.avl[i][6] - B[3].dmg)
+        if C.avl[i][6] == 0 then
+          if typ == 4 then
+            local sx = C.avl[i][1]
+            local sy = C.avl[i][2]
+            local dx = P.x - sx
+            local dy = P.y - sy
+            local len = math.sqrt(dx * dx + dy * dy)
+            local nx = dx / len
+            local ny = dy / len
+            for j = -1, 1, 2 do
+              local fx = sx + (-ny * 14 * j)
+              local fy = sy + (nx * 14 * j)
+              local fdx = P.x - fx
+              local fdy = P.y - fy
+              local flen = math.sqrt(fdx * fdx + fdy * fdy)
+              local fvx = fdx / flen * C[5].v
+              local fvy = fdy / flen * C[5].v
+              table.insert(C.avl, #C.avl + 1, {fx, fy, fvx, fvy, 5, C[5].hp, true})
+            end
+          end
+          U.score = U.score + C[typ].score
+          C.avl[i][7] = false
+        end
+      end
+    end
+  end
+end
+
 function love.load()
 
 end
@@ -156,7 +202,7 @@ function love.update(dt)
   if (P.hp == 0) then
     return
   end
-  
+
   -- Update Gun Position and Cooldown
   G.ang = G.ang + G.v * dt
   for i = 1, 3 do
@@ -219,10 +265,14 @@ function love.update(dt)
   -- Bullet out of range
   for i = 1, #B.avl do
     if (B.avl[i][1] < 0 or U.w < B.avl[i][1]) then
+      if (B.avl[i][5] == 3 and B.avl[i][6]) then
+        explode(B.avl[i][1], B.avl[i][2])
+      end
       B.avl[i][6] = false
-    end
-
-    if (B.avl[i][2] < 0 or U.h < B.avl[i][2]) then
+    elseif (B.avl[i][2] < 0 or U.h < B.avl[i][2]) then
+      if (B.avl[i][5] == 3 and B.avl[i][6]) then
+        explode(B.avl[i][1], B.avl[i][2])
+      end
       B.avl[i][6] = false
     end
   end
@@ -233,7 +283,7 @@ function love.update(dt)
     local dy = C.avl[i][2] - P.y
     local len = math.sqrt(dx * dx + dy * dy)
 
-    if (len - C[C.avl[i][5]].rad <= P.rad) then
+    if (C.avl[i][7] and len - C[C.avl[i][5]].rad <= P.rad) then
       P.hp = math.max(0, P.hp - C[C.avl[i][5]].dmg)
       C.avl[i][7] = false
     end
@@ -243,17 +293,43 @@ function love.update(dt)
   for i = 1, #B.avl do
     if B.avl[i][6] then
       for j = 1, #C.avl do
-  
+
         local typ = B.avl[i][5]
         local overlap = cupid.circlesOverlap(
           B.avl[i][1], B.avl[i][2], B[typ].rad,
           C.avl[j][1], C.avl[j][2], C[C.avl[j][5]].rad
         )
+
         if (C.avl[j][7] and overlap) then
           B.avl[i][6] = false
-          C.avl[j][6] = math.max(0, C.avl[j][6] - B[typ].dmg)
-          if (C.avl[j][6] == 0) then
-            C.avl[j][7] = false
+
+          if typ == 3 then
+            explode(B.avl[i][1], B.avl[i][2])
+          else
+            C.avl[j][6] = math.max(0, C.avl[j][6] - B[typ].dmg)
+            if (C.avl[j][6] == 0) then
+              if (C.avl[j][5] == 4) then
+                local sx = C.avl[j][1]
+                local sy = C.avl[j][2]
+                local dx = P.x - sx
+                local dy = P.y - sy
+                local len = math.sqrt(dx * dx + dy * dy)
+                local nx = dx / len
+                local ny = dy / len
+                for k = -1, 1, 2 do
+                  local fx = sx + (-ny * 14 * k)
+                  local fy = sy + (nx * 14 * k)
+                  local fdx = P.x - fx
+                  local fdy = P.y - fy
+                  local flen = math.sqrt(fdx * fdx + fdy * fdy)
+                  local fvx = fdx / flen * C[5].v
+                  local fvy = fdy / flen * C[5].v
+                  table.insert(C.avl, #C.avl + 1, {fx, fy, fvx, fvy, 5, C[5].hp, true})
+                end
+              end
+              U.score = U.score + C[C.avl[j][5]].score
+              C.avl[j][7] = false
+            end
           end
           break
         end
@@ -266,7 +342,7 @@ end
 function love.draw()
 
   love.graphics.clear(0, 0, 0)
-    
+
   -- Stop if GameOver
   if (P.hp == 0) then
     love.graphics.setColor(1, 1, 1)
@@ -289,6 +365,7 @@ function love.draw()
   end
 
   love.graphics.print("Planet HP: " .. P.hp, 0, 60)
+  love.graphics.print("Score: " .. U.score, 0, 80)
 
   -- Guns
   for i = 1, 3 do
@@ -314,6 +391,7 @@ function love.draw()
   love.graphics.setColor(0.83, 0.83, 0.83)
   for i = 1, #C.avl do
     local typ = C.avl[i][5]
+    love.graphics.setColor(C[typ].col)
     love.graphics.circle("fill", C.avl[i][1], C.avl[i][2], C[typ].rad)
   end
 
@@ -324,7 +402,7 @@ function love.keypressed(key)
   if (P.hp == 0) then
     return
   end
-  
+
   -- Chnage active Gun
   if (key == "e") then
     G.cur = (G.cur % 3) + 1
