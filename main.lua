@@ -3,7 +3,13 @@ local cupid = require("cupid")
 local U = {
   w = 1280,
   h = 720,
-  score = 0
+  score = 0,
+  wave = 1,
+  announce = true,
+  inter = 5,
+  cur = 0,
+  cap = 3,
+  time = 0
 }
 
 local P = {
@@ -15,6 +21,7 @@ local P = {
 
   -- Game
   hp = 5,
+  maxhp = 5,
 
   -- Color
   col = {0, 0, 1},
@@ -122,8 +129,10 @@ C.avl = {}
 function spawn()
   -- Choose a random side and type
   local D = math.random(1, 4)
-  local typ = math.random(1, 6)
-  typ = (typ - 1) % 4 + 1
+  local typ = 1
+  if U.wave >= 3 then typ = math.random(1, 2) end
+  if U.wave >= 4 then typ = math.random(1, 3) end
+  if U.wave >= 5 then typ = math.random(1, 4) end
 
   -- Get x, y, vx, vy accordingly
   local x = nil
@@ -194,7 +203,8 @@ function explode(x, y)
 end
 
 function love.load()
-
+  bigFont = love.graphics.newFont(72)
+  smallFont = love.graphics.newFont(12)
 end
 
 function love.update(dt)
@@ -209,6 +219,17 @@ function love.update(dt)
     G.cd[i] = math.max(0, G.cd[i] - dt)
   end
 
+  -- Announce
+  if U.announce then
+    U.inter = U.inter - dt
+      if (U.inter <= 0) then
+        U.announce = false
+        U.cur = 0
+        U.cap = 3 + math.floor((U.wave - 1) * 0.75)
+        U.time = 1.5
+      end
+  end
+
   -- Bullet Removal
   for i = #B.avl, 1, -1 do
     if (B.avl[i][6] == false) then
@@ -216,9 +237,21 @@ function love.update(dt)
     end
   end
 
+
+  -- Enemy removal
   for i = #C.avl, 1, -1 do
     if (C.avl[i][7] == false) then
       table.remove(C.avl, i)
+    end
+  end
+
+  -- Enemy Creation
+  if (U.announce == false and U.cur < U.cap) then
+    U.time = U.time - dt
+    if (U.time <= 0) then
+      spawn()
+      U.cur = U.cur + 1
+      U.time = 1.5
     end
   end
 
@@ -337,6 +370,23 @@ function love.update(dt)
     end
   end
 
+  -- Next Wave
+  if (not U.announce) and U.cur >= U.cap then
+    local cur = 0
+    for i = 1, #C.avl do
+      if (C.avl[i][7]) then
+        cur = cur + 1
+      end
+    end
+
+    if (cur == 0) then
+      U.wave = U.wave + 1
+      P.hp = P.maxhp
+      U.announce = true
+      U.inter = 5
+    end
+  end
+
 end
 
 function love.draw()
@@ -345,8 +395,10 @@ function love.draw()
 
   -- Stop if GameOver
   if (P.hp == 0) then
+    love.graphics.setFont(bigFont)
     love.graphics.setColor(1, 1, 1)
-    love.graphics.print("Game Over", 0, 0)
+    love.graphics.printf("Game Over", 0, 300, U.w, "center")
+    love.graphics.setFont(smallFont)
     return
   end
 
@@ -393,6 +445,14 @@ function love.draw()
     local typ = C.avl[i][5]
     love.graphics.setColor(C[typ].col)
     love.graphics.circle("fill", C.avl[i][1], C.avl[i][2], C[typ].rad)
+  end
+
+  -- Wave announcement
+  if U.announce then
+    love.graphics.setFont(bigFont)
+    love.graphics.setColor(1, 1, 1)
+    love.graphics.printf("Wave " .. U.wave, 0, 300, U.w, "center")
+    love.graphics.setFont(smallFont)
   end
 
 end
