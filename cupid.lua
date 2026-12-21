@@ -356,7 +356,7 @@ end
 -- Do two circles overlap? x and y are the middles, r the radiuses.
 function cupid.circlesOverlap(ax, ay, ar, bx, by, br)
   local dx, dy, r = bx - ax, by - ay, ar + br
-  return dx * dx + dy * dy < r * r
+  return dx * dx + dy * dy <= r * r
 end
 
 local function size(box)
