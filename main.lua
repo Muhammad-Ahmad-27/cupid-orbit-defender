@@ -1,95 +1,141 @@
 local cupid = require("cupid")
 
-local wnum = {
+local U = {
   w = 1280,
-  h = 720,
-  px = 640,
-  py = 360,
-  pr = 52,
-  orbr = 150,
-  php = 5,
-  gang = 0,
-  gr = 10,
-  br = 2,
-  bv = 500,
-  celv = 65,
-  celr = 25,
-  rot = math.rad(120)
+  h = 720
 }
 
-local enm = {
+local P = {
+  -- Positioning
+  x = 640,
+  y = 350,
+  rad = 50,
+  orad = 150,
+
+  -- Game
+  hp = 5,
+
+  -- Color
+  col = {0, 0, 1},
+  ocol = {1, 1, 1}
+}
+
+local G = {
+  -- Positioning
+  ang = 0,
+  rad = 10,
+  v = math.rad(120),
+
+  -- Game
+  cur = 1,
+  cd = {0, 0, 0},
+  cdv = {0.45, 1, 2.5},
+
+  -- Color
+  col1 = {1, 0, 0},
+  col0 = {1, 0.65, 0}
+}
+
+local B = {
+  -- Single Shot
+  [1] = {
+    v = 500,
+    rad = 2,
+    dmg = 1,
+    col = {1, 1, 0}
+  },
+
+  -- Triple Shot
+  [2] = {
+    v = 400,
+    rad = 2,
+    dmg = 0.5,
+    col = {0.5, 0, 0.5}
+  },
+
+  -- Cannon
+  [3] = {
+    v = 250,
+    rad = 10,
+    dmg = 3,
+    col = {0, 1, 1}
+  },
+}
+
+B.avl = {}
+
+local C = {
+  -- Asteroid
   [1] = {
     hp = 1,
-    v = 65,
     dmg = 1,
     score = 10,
-    r = 17
+    rad = 17,
+    v = 65
   },
 
+  -- Comet
   [2] = {
     hp = 1,
-    v = 65,
     dmg = 1,
     score = 10,
-    r = 17
+    rad = 17,
+    v = 65
   },
 
+  -- Reinforced Asteroid
   [3] = {
     hp = 1,
-    v = 65,
     dmg = 1,
     score = 10,
-    r = 17
+    rad = 17,
+    v = 65
   },
 
+  -- Splitter
   [4] = {
     hp = 1,
-    v = 65,
     dmg = 1,
     score = 10,
-    r = 17
+    rad = 17,
+    v = 65
   }
 }
 
-local gun = {
-  cur = 1,
-  cd = {0, 0, 0},
-  cdv = {0.45, 1, 2.5}
-}
+C.avl = {}
 
-local shot = {}
-local cel = {}
-
-function spwn()
-  local side = math.random(1, 4)
+function spawn()
+  -- Choose a random side and type
+  local D = math.random(1, 4)
   local typ = math.random(1, 6)
+  typ = (typ - 1) % 4 + 1
+
+  -- Get x, y, vx, vy accordingly
   local x = nil
   local y = nil
-  if (side == 1) then -- left
+
+  if (D == 1) then
     x = 0
     y = math.random(0, 720)
-  elseif (side == 2) then -- up
-    y = 0
-    x = math.random(0, 1280)
-  elseif (side == 3) then -- right
+  elseif (D == 2) then
     x = 1280
     y = math.random(0, 720)
-  elseif (side == 4) then -- down
-    y = 720
+  elseif (D == 3) then
     x = math.random(0, 1280)
+    y = 0
+  else
+    x = math.random(0, 1280)
+    y = 720
   end
 
-  if (typ > 4) then
-    typ = typ - 4
-  end
-
-  local dx = wnum.px - x
-  local dy = wnum.py - y
+  local dx = P.x - x
+  local dy = P.y - y
   local len = math.sqrt(dx * dx + dy * dy)
-  local vx = dx / len * enm[typ].v
-  local vy = dy / len * enm[typ].v
+  local vx = dx / len * C[typ].v
+  local vy = dy / len * C[typ].v
 
-  table.insert(cel, #cel + 1, {x, y, vx, vy, typ, true, enm[typ].hp})
+  -- x, y, vx, vy, type, hp, state
+  table.insert(C.avl, #C.avl + 1, {x, y, vx, vy, typ, C[typ].hp, true})
 end
 
 function love.load()
@@ -97,164 +143,161 @@ function love.load()
 end
 
 function love.update(dt)
-  wnum.gang = wnum.gang + wnum.rot * dt
-  wnum.gang = wnum.gang % (2 * math.pi)
-
+  -- Update Gun Position and Cooldown
+  G.ang = G.ang + G.v * dt
   for i = 1, 3 do
-    gun.cd[i] = math.max(0, gun.cd[i] - dt)
+    G.cd[i] = math.max(0, G.cd[i] - dt)
   end
 
-  if love.keyboard.isDown("space") and gun.cd[gun.cur] == 0 then
-    local ang = wnum.gang + math.pi * (2 / 3) * (gun.cur - 1)
-    local bx = wnum.px + wnum.orbr * (math.cos(ang))
-    local by = wnum.py + wnum.orbr * (math.sin(ang))
-    local vx = math.cos(ang) * wnum.bv
-    local vy = math.sin(ang) * wnum.bv
-    if (gun.cur == 2) then
-      vx = vx - 100 * math.cos(ang)
-      vy = vy - 100 * math.sin(ang)
-    end
-
-    if (gun.cur == 3) then
-      vx = vx - 250 * math.cos(ang)
-      vy = vy - 250 * math.sin(ang)
-    end
-
-    table.insert(shot, #shot + 1, {bx, by, vx, vy, (gun.cur == 3)})
-    gun.cd[gun.cur] = gun.cdv[gun.cur]
-
-    if gun.cur == 2 then
-      ang = wnum.gang + math.pi * (2 / 3) * (gun.cur - 1)
-      bx = wnum.px + wnum.orbr * (math.cos(ang))
-      by = wnum.py + wnum.orbr * (math.sin(ang))
-      ang = ang - math.rad(15)
-      vx = math.cos(ang) * (wnum.bv - 100)
-      vy = math.sin(ang) * (wnum.bv - 100)
-      table.insert(shot, #shot + 1, {bx, by, vx, vy, false})
-
-      ang = wnum.gang + math.pi * (2 / 3) * (gun.cur - 1)
-      bx = wnum.px + wnum.orbr * (math.cos(ang))
-      by = wnum.py + wnum.orbr * (math.sin(ang))
-      ang = ang + math.rad(15)
-      vx = math.cos(ang) * (wnum.bv - 100)
-      vy = math.sin(ang) * (wnum.bv - 100)
-      table.insert(shot, #shot + 1, {bx, by, vx, vy, false})
-    end
-
-  end
-
-  -- Bullet
-  -- 1: x
-  -- 2: y
-  -- 3: vx
-  -- 4: vy
-
-  for i = 1, #shot do
-    shot[i][1] = shot[i][1] + shot[i][3] * dt
-    shot[i][2] = shot[i][2] + shot[i][4] * dt
-  end
-
-  for i = 1, #cel do
-    cel[i][1] = cel[i][1] + cel[i][3] * dt
-    cel[i][2] = cel[i][2] + cel[i][4] * dt
-  end
-
-  for i = #shot, 1, -1 do
-    if not (0 < shot[i][1] and wnum.w > shot[i][1] and 0 < shot[i][2] and wnum.h > shot[i][2]) then
-      table.remove(shot, i)
+  -- Bullet Removal
+  for i = #B.avl, 1, -1 do
+    if (B.avl[i][6] == false) then
+      table.remove(B.avl, i)
     end
   end
 
-  for i = #cel, 1, -1 do
-    local x = cel[i][1]
-    local y = cel[i][2]
-    local typ = cel[i][5]
-    local len = math.sqrt((x - wnum.px) * (x - wnum.px) + (y - wnum.py) * (y - wnum.py))
-    if (len - enm[typ].r <= wnum.pr) then
-      table.remove(cel, i)
+  for i = #C.avl, 1, -1 do
+    if (C.avl[i][7] == false) then
+      table.remove(C.avl, i)
     end
   end
+
+  -- Bullet Creation
+  local cur = G.cur
+  if love.keyboard.isDown("space") and G.cd[cur] == 0 then
+
+    -- Angle, Position, Velocity
+    local ang = G.ang + math.pi * (2 / 3) * (cur - 1)
+    local x = P.x + P.orad * math.cos(ang)
+    local y = P.y + P.orad * math.sin(ang)
+
+
+    -- x, y, vx, vy, typ, state
+    if (cur == 2) then
+      for i = -1, 1 do
+        local angle = ang + i * math.rad(15)
+        local vx = B[cur].v * math.cos(angle)
+        local vy = B[cur].v * math.sin(angle)
+        table.insert(B.avl, #B.avl + 1, {x, y, vx, vy, cur, true})
+      end
+    else
+      local vx = B[cur].v * math.cos(ang)
+      local vy = B[cur].v * math.sin(ang)
+      table.insert(B.avl, #B.avl + 1, {x, y, vx, vy, cur, true})
+    end
+    G.cd[cur] = G.cdv[cur]
+  end
+
+  -- Update bullet position
+  for i = 1, #B.avl do
+    for j = 1, 2 do
+      B.avl[i][j] = B.avl[i][j] + B.avl[i][j + 2] * dt
+    end
+  end
+
+  -- Update celestial body position
+  for i = 1, #C.avl do
+    for j = 1, 2 do
+      C.avl[i][j] = C.avl[i][j] + C.avl[i][j + 2] * dt
+    end
+  end
+
+  -- Bullet out of range
+  for i = 1, #B.avl do
+    if (B.avl[i][1] < 0 or U.w < B.avl[i][1]) then
+      B.avl[i][6] = false
+    end
+
+    if (B.avl[i][2] < 0 or U.h < B.avl[i][2]) then
+      B.avl[i][6] = false
+    end
+  end
+
+  -- Enemy hits planet
+  for i = 1, #C.avl do
+    local dx = C.avl[i][1] - P.x
+    local dy = C.avl[i][2] - P.y
+    local len = math.sqrt(dx * dx + dy * dy)
+
+    if (len - C[C.avl[i][5]].rad <= P.rad) then
+      C.avl[i][7] = false
+    end
+  end
+  
 end
 
 function love.draw()
   love.graphics.clear(0, 0, 0)
 
   -- Planet
-  love.graphics.setColor(0, 1, 0)
-  love.graphics.circle("fill", wnum.px, wnum.py, wnum.pr)
+  love.graphics.setColor(P.col)
+  love.graphics.circle("fill", P.x, P.y, P.rad)
 
   -- Orbit
-  love.graphics.setColor(1, 1, 1)
-  love.graphics.circle("line", wnum.px, wnum.py, wnum.orbr)
+  love.graphics.setColor(P.ocol)
+  love.graphics.circle("line", P.x, P.y, P.orad)
 
   -- Print Cooldowns
   for i = 1, 3 do
-    local cd = (math.floor(gun.cd[i] * 100)) / 100
+    local cd = (math.floor(G.cd[i] * 100)) / 100
     love.graphics.print("Gun " .. i .. ": " .. cd, 0, (i - 1) * 20)
   end
 
   -- Guns
-  -- 1: Single
-  -- 2: Triple
-  -- 3: Gun
-
   for i = 1, 3 do
-    if (i == gun.cur) then
-      love.graphics.setColor(1, 0, 0)
+    if i == G.cur then
+      love.graphics.setColor(G.col1)
     else
-      love.graphics.setColor(0, 0, 1)
+      love.graphics.setColor(G.col0)
     end
-    local gx = wnum.px + wnum.orbr * math.cos(wnum.gang + math.pi * (2 / 3) * (i - 1))
-    local gy = wnum.py + wnum.orbr * math.sin(wnum.gang + math.pi * (2 / 3) * (i - 1))
-    love.graphics.circle("fill", gx, gy, wnum.gr)
+    local ang = G.ang + math.pi * (2 / 3) * (i - 1)
+    local gx = P.x + P.orad * math.cos(ang)
+    local gy = P.y + P.orad * math.sin(ang)
+    love.graphics.circle("fill", gx, gy, G.rad)
   end
 
-  -- Bullet
-  -- 1: x
-  -- 2: y
-  -- 3: vx
-  -- 4: vy
-
-  for i = 1, #shot do
-    love.graphics.setColor(1, 1, 0)
-    local rad = wnum.br
-    if (shot[i][5] == true) then
-      rad = rad * 4
-      love.graphics.setColor(1, 0.65, 0)
-    end
-    love.graphics.circle("fill", shot[i][1], shot[i][2], rad)
+  -- Bullets
+  for i = 1, #B.avl do
+    local typ = B.avl[i][5]
+    love.graphics.setColor(B[typ].col)
+    love.graphics.circle("fill", B.avl[i][1], B.avl[i][2], B[typ].rad)
   end
 
+  -- Enemies
   love.graphics.setColor(0.83, 0.83, 0.83)
-  for i = 1, #cel do
-    local typ = cel[i][5]
-    love.graphics.circle("fill", cel[i][1], cel[i][2], enm[typ].r)
+  for i = 1, #C.avl do
+    local typ = C.avl[i][5]
+    love.graphics.circle("fill", C.avl[i][1], C.avl[i][2], C[typ].rad)
   end
-
+  
 end
 
 function love.keypressed(key)
-  if (key == "q") then
-    gun.cur = (gun.cur + 1) % 3 + 1
+
+  -- Chnage active Gun
+  if (key == "e") then
+    G.cur = (G.cur % 3) + 1
   end
 
-  if (key == "e") then
-    gun.cur = (gun.cur) % 3 + 1
+  if (key == "q") then
+    G.cur = ((G.cur + 1) % 3) + 1
   end
 
   if (key == "1") then
-    gun.cur = 1
+    G.cur = 1
   end
 
   if (key == "2") then
-    gun.cur = 2
+    G.cur = 2
   end
 
   if (key == "3") then
-    gun.cur = 3
+    G.cur = 3
   end
 
+  -- Debugging
   if (key == "r") then
-    spwn()
+    spawn()
   end
+
 end
