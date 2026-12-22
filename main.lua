@@ -16,8 +16,8 @@ local P = {
   -- Positioning
   x = 640,
   y = 350,
-  rad = 50,
-  orad = 150,
+  rad = 100,
+  orad = 200,
 
   -- Game
   hp = 5,
@@ -48,7 +48,7 @@ local B = {
   -- Single Shot
   [1] = {
     v = 500,
-    rad = 2,
+    rad = 4,
     dmg = 1,
     col = {1, 1, 0}
   },
@@ -56,7 +56,7 @@ local B = {
   -- Triple Shot
   [2] = {
     v = 400,
-    rad = 2,
+    rad = 4,
     dmg = 0.5,
     col = {0.5, 0, 0.5}
   },
@@ -64,7 +64,7 @@ local B = {
   -- Cannon
   [3] = {
     v = 250,
-    rad = 10,
+    rad = 30,
     dmg = 3,
     col = {0, 1, 1}
   },
@@ -205,9 +205,40 @@ end
 function love.load()
   bigFont = love.graphics.newFont(72)
   smallFont = love.graphics.newFont(12)
+  hudFont = love.graphics.newFont(24)
+
+  -- Sprites
+  planetspr = cupid.sprite("sprites/planet.png")
+  gunSpr = cupid.sprite("sprites/gun.png")
+  shot1spr = cupid.sprite("sprites/shot1.png")
+  shot2spr = cupid.sprite("sprites/shot2.png")
+  shot3spr = cupid.sprite("sprites/shot3.png")
+
+  
+  P.ang = 0
+
+  P.hp = P.maxhp
+  U.score = 0
+  U.wave = 1
+  U.announce = true
+  U.inter = 5
+  U.cur = 0
+  U.cap = 3
+  U.time = 0
+
+  G.ang = 0
+  G.cur = 1
+  for i = 1, 3 do
+    G.cd[i] = 0
+  end
+
+  B.avl = {}
+  C.avl = {}
 end
 
 function love.update(dt)
+
+  P.ang = P.ang + math.rad(24) * dt
 
   if (P.hp == 0) then
     return
@@ -398,45 +429,118 @@ function love.draw()
     love.graphics.setFont(bigFont)
     love.graphics.setColor(1, 1, 1)
     love.graphics.printf("Game Over", 0, 300, U.w, "center")
-    love.graphics.setFont(smallFont)
+    love.graphics.setFont(hudFont)
+    love.graphics.printf("Score: " .. U.score, 0, 390, U.w, "center")
+    love.graphics.printf("Press R to restart", 0, 430, U.w, "center")
     return
   end
 
   -- Planet
-  love.graphics.setColor(P.col)
-  love.graphics.circle("fill", P.x, P.y, P.rad)
+  love.graphics.setColor(1, 1, 1)
+  local mul = (P.rad * 2) / planetspr.width
+  love.graphics.draw(
+    planetspr.image,
+    planetspr.quads[1],
+    P.x,
+    P.y,
+    P.ang,
+    mul,
+    mul,
+    planetspr.width / 2,
+    planetspr.height / 2
+  )
 
   -- Orbit
   love.graphics.setColor(P.ocol)
   love.graphics.circle("line", P.x, P.y, P.orad)
 
   -- Print Debugs
-  for i = 1, 3 do
-    local cd = (math.floor(G.cd[i] * 100)) / 100
-    love.graphics.print("Gun " .. i .. ": " .. cd, 0, (i - 1) * 20)
-  end
+  -- for i = 1, 3 do
+  --   local cd = (math.floor(G.cd[i] * 100)) / 100
+  --   love.graphics.print("Gun " .. i .. ": " .. cd, 0, (i - 1) * 20)
+  -- end
 
-  love.graphics.print("Planet HP: " .. P.hp, 0, 60)
-  love.graphics.print("Score: " .. U.score, 0, 80)
+  -- love.graphics.print("Planet HP: " .. P.hp, 0, 60)
+  -- love.graphics.print("Score: " .. U.score, 0, 80)
 
   -- Guns
   for i = 1, 3 do
-    if i == G.cur then
-      love.graphics.setColor(G.col1)
-    else
-      love.graphics.setColor(G.col0)
-    end
     local ang = G.ang + math.pi * (2 / 3) * (i - 1)
     local gx = P.x + P.orad * math.cos(ang)
     local gy = P.y + P.orad * math.sin(ang)
-    love.graphics.circle("fill", gx, gy, G.rad)
+
+    love.graphics.setColor(1, 1, 1)
+    local mul = 4
+    love.graphics.draw(
+      gunSpr.image,
+      gunSpr.quads[1],
+      gx,
+      gy,
+      ang,
+      mul,
+      mul,
+      gunSpr.width / 2,
+      gunSpr.height / 2
+    )
+
+    if (i == G.cur) then
+      love.graphics.setColor(1, 0.85, 0.3)
+      love.graphics.setLineWidth(4)
+      love.graphics.circle("line", gx, gy, 30)
+      love.graphics.setLineWidth(1)
+    end
+
   end
 
   -- Bullets
   for i = 1, #B.avl do
     local typ = B.avl[i][5]
-    love.graphics.setColor(B[typ].col)
-    love.graphics.circle("fill", B.avl[i][1], B.avl[i][2], B[typ].rad)
+    if typ == 1 then
+      local ang = math.atan2(B.avl[i][4], B.avl[i][3])
+      love.graphics.setColor(1, 1, 1)
+      local mul = 2
+      love.graphics.draw(
+        shot1spr.image,
+        shot1spr.quads[1],
+        B.avl[i][1],
+        B.avl[i][2],
+        ang,
+        mul,
+        mul,
+        16,
+        16
+      )
+    elseif typ == 2 then
+      local ang = math.atan2(B.avl[i][4], B.avl[i][3])
+      love.graphics.setColor(1, 1, 1)
+      local mul = 2
+      love.graphics.draw(
+        shot2spr.image,
+        shot2spr.quads[1],
+        B.avl[i][1],
+        B.avl[i][2],
+        ang,
+        mul,
+        mul,
+        16,
+        16
+      )
+    else
+      love.graphics.setColor(1, 1, 1)
+      local mul = B[3].rad * 2
+      mul = mul / shot3spr.width
+      love.graphics.draw(
+        shot3spr.image,
+        shot3spr.quads[1],
+        B.avl[i][1],
+        B.avl[i][2],
+        ang,
+        mul,
+        mul,
+        16,
+        16
+      )
+    end
   end
 
   -- Enemies
@@ -445,6 +549,39 @@ function love.draw()
     local typ = C.avl[i][5]
     love.graphics.setColor(C[typ].col)
     love.graphics.circle("fill", C.avl[i][1], C.avl[i][2], C[typ].rad)
+  end
+
+  -- HUD
+
+  love.graphics.setFont(hudFont)
+  love.graphics.setColor(1, 1, 1)
+  love.graphics.print("Wave " .. U.wave, 16, 16)
+  love.graphics.print("Score " .. U.score, 16, 48)
+  love.graphics.print("Planet", 16, 88)
+
+  for i = 1, P.maxhp do
+    if i <= P.hp then
+      love.graphics.setColor(0.3, 0.85, 0.45)
+    else
+      love.graphics.setColor(0.25, 0.25, 0.25)
+    end
+    love.graphics.rectangle("fill", 16 + (i - 1) * 28, 120, 22, 22)
+  end
+
+  local name = {"Single", "Triple", "Cannon"}
+  for i = 1, 3 do
+    if i == G.cur then
+      love.graphics.setColor(G.col1)
+    else
+      love.graphics.setColor(1, 1, 1)
+    end
+    local s = name[i]
+    if G.cd[i] == 0 then
+      s = s .. " ready"
+    else
+      s = s .. " " .. ((math.floor(G.cd[i] * 100)) / 100)
+    end
+    love.graphics.print(s, 16, 160 + (i - 1) * 28)
   end
 
   -- Wave announcement
@@ -460,6 +597,9 @@ end
 function love.keypressed(key)
 
   if (P.hp == 0) then
+    if (key == "r") then
+      love.load()
+    end
     return
   end
 
@@ -485,8 +625,5 @@ function love.keypressed(key)
   end
 
   -- Debugging
-  if (key == "r") then
-    spawn()
-  end
 
 end
