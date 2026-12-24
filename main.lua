@@ -41,7 +41,11 @@ local G = {
 
   -- Color
   col1 = {1, 0, 0},
-  col0 = {1, 0.65, 0}
+  col0 = {1, 0.65, 0},
+
+  -- Stop when shoot
+  stopt = 0,
+  stoptma = 0.25
 }
 
 local B = {
@@ -78,7 +82,7 @@ local C = {
     hp = 1,
     dmg = 1,
     score = 10,
-    rad = 17,
+    rad = 30,
     v = 65,
     col = {0.72, 0.68, 0.62}
   },
@@ -98,7 +102,7 @@ local C = {
     hp = 3,
     dmg = 2,
     score = 35,
-    rad = 20,
+    rad = 30,
     v = 45,
     col = {0.48, 0.36, 0.24}
   },
@@ -133,7 +137,7 @@ function spawn()
   if U.wave >= 3 then typ = math.random(1, 2) end
   if U.wave >= 4 then typ = math.random(1, 3) end
   if U.wave >= 5 then typ = math.random(1, 4) end
-
+  typ = 3
   -- Get x, y, vx, vy accordingly
   local x = nil
   local y = nil
@@ -158,8 +162,14 @@ function spawn()
   local vx = dx / len * C[typ].v
   local vy = dy / len * C[typ].v
 
-  -- x, y, vx, vy, type, hp, state
-  table.insert(C.avl, #C.avl + 1, {x, y, vx, vy, typ, C[typ].hp, true})
+  -- x, y, vx, vy, type, hp,
+  local stang = math.random() * math.pi * 2
+  local vs = math.rad(math.random(40, 90))
+  local dir = math.random(1, 2)
+  if (dir == 2) then
+    vs = vs * -1
+  end
+  table.insert(C.avl, #C.avl + 1, {x, y, vx, vy, typ, C[typ].hp, true, stang, vs})
 end
 
 function explode(x, y)
@@ -213,7 +223,10 @@ function love.load()
   shot1spr = cupid.sprite("sprites/shot1.png")
   shot2spr = cupid.sprite("sprites/shot2.png")
   shot3spr = cupid.sprite("sprites/shot3.png")
-
+  asteroidspr = cupid.sprite("sprites/asteroid.png")
+  cometspr = cupid.sprite("sprites/comet.png")
+  armoredspr = cupid.sprite("sprites/armored.png")
+  
   
   P.ang = 0
 
@@ -234,10 +247,11 @@ function love.load()
 
   B.avl = {}
   C.avl = {}
+  G.stopt = 0
 end
 
 function love.update(dt)
-
+  dt = dt * 3
   P.ang = P.ang + math.rad(24) * dt
 
   if (P.hp == 0) then
@@ -245,7 +259,12 @@ function love.update(dt)
   end
 
   -- Update Gun Position and Cooldown
-  G.ang = G.ang + G.v * dt
+  if G.stopt > 0 then
+    G.stopt = math.max(0, G.stopt - dt)
+  else
+    G.ang = G.ang + G.v * dt
+  end
+
   for i = 1, 3 do
     G.cd[i] = math.max(0, G.cd[i] - dt)
   end
@@ -286,6 +305,14 @@ function love.update(dt)
     end
   end
 
+  -- Rotate the sprites
+  for i = 1, #C.avl do
+    local typ = C.avl[i][5]
+    if (typ == 1 or typ == 3) then
+      C.avl[i][8] = C.avl[i][8] + C.avl[i][9] * dt
+    end
+  end
+
   -- Bullet Creation
   local cur = G.cur
   if love.keyboard.isDown("space") and G.cd[cur] == 0 then
@@ -310,6 +337,7 @@ function love.update(dt)
       table.insert(B.avl, #B.avl + 1, {x, y, vx, vy, cur, true})
     end
     G.cd[cur] = G.cdv[cur]
+    G.stopt = G.stoptma
   end
 
   -- Update bullet position
@@ -410,7 +438,7 @@ function love.update(dt)
       end
     end
 
-    if (cur == 0) then
+    if (cur == 0 and P.hp > 0) then
       U.wave = U.wave + 1
       P.hp = P.maxhp
       U.announce = true
@@ -534,7 +562,7 @@ function love.draw()
         shot3spr.quads[1],
         B.avl[i][1],
         B.avl[i][2],
-        ang,
+        0,
         mul,
         mul,
         16,
@@ -547,8 +575,54 @@ function love.draw()
   love.graphics.setColor(0.83, 0.83, 0.83)
   for i = 1, #C.avl do
     local typ = C.avl[i][5]
-    love.graphics.setColor(C[typ].col)
-    love.graphics.circle("fill", C.avl[i][1], C.avl[i][2], C[typ].rad)
+
+    if (typ == 1) then
+      love.graphics.setColor(1, 1, 1)
+      local mul = (C[1].rad * 2) / asteroidspr.width
+      love.graphics.draw(
+        asteroidspr.image,
+        asteroidspr.quads[1],
+        C.avl[i][1],
+        C.avl[i][2],
+        C.avl[i][8],
+        mul,
+        mul,
+        16,
+        16
+      )
+    elseif (typ == 2) then
+      local ang = math.atan2(C.avl[i][4], C.avl[i][3])
+      love.graphics.setColor(1, 1, 1)
+      local mul = 2
+      love.graphics.draw(
+        cometspr.image,
+        cometspr.quads[1],
+        C.avl[i][1],
+        C.avl[i][2],
+        ang,
+        mul,
+        mul,
+        22,
+        16
+      )
+    elseif (typ == 3) then
+      love.graphics.setColor(1, 1, 1)
+      local mul = (C[3].rad * 2) / armoredspr.width
+      love.graphics.draw(
+        armoredspr.image,
+        armoredspr.quads[1],
+        C.avl[i][1],
+        C.avl[i][2],
+        C.avl[i][8],
+        mul,
+        mul,
+        16,
+        16
+      )
+    else
+      love.graphics.setColor(C[typ].col)
+      love.graphics.circle("fill", C.avl[i][1], C.avl[i][2], C[typ].rad)
+    end
   end
 
   -- HUD
