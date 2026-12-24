@@ -112,7 +112,7 @@ local C = {
     hp = 2,
     dmg = 1,
     score = 30,
-    rad = 18,
+    rad = 35,
     v = 70,
     col = {0.92, 0.38, 0.48}
   },
@@ -123,12 +123,13 @@ local C = {
     v = 95,
     dmg = 1,
     score = 5,
-    rad = 10,
+    rad = 20,
     col = {1, 0.72, 0.62}
   }
 }
 
 C.avl = {}
+local expls = {}
 
 function spawn()
   -- Choose a random side and type
@@ -137,7 +138,6 @@ function spawn()
   if U.wave >= 3 then typ = math.random(1, 2) end
   if U.wave >= 4 then typ = math.random(1, 3) end
   if U.wave >= 5 then typ = math.random(1, 4) end
-  typ = 3
   -- Get x, y, vx, vy accordingly
   local x = nil
   local y = nil
@@ -172,7 +172,12 @@ function spawn()
   table.insert(C.avl, #C.avl + 1, {x, y, vx, vy, typ, C[typ].hp, true, stang, vs})
 end
 
+function expl(x, y, size)
+  table.insert(expls, {x, y, 0, size or 1})
+end
+
 function explode(x, y)
+  expl(x, y, 1.3)
   local n = #C.avl
   for i = 1, n do
     if (C.avl[i][7]) then
@@ -201,10 +206,16 @@ function explode(x, y)
               local flen = math.sqrt(fdx * fdx + fdy * fdy)
               local fvx = fdx / flen * C[5].v
               local fvy = fdy / flen * C[5].v
-              table.insert(C.avl, #C.avl + 1, {fx, fy, fvx, fvy, 5, C[5].hp, true})
+              local stang = math.random() * math.pi * 2
+              local vs = math.rad(math.random(40, 90))
+              if math.random(1, 2) == 2 then
+                vs = -vs
+              end
+              table.insert(C.avl, #C.avl + 1, {fx, fy, fvx, fvy, 5, C[5].hp, true, stang, vs})
             end
           end
           U.score = U.score + C[typ].score
+          expl(C.avl[i][1], C.avl[i][2])
           C.avl[i][7] = false
         end
       end
@@ -226,8 +237,10 @@ function love.load()
   asteroidspr = cupid.sprite("sprites/asteroid.png")
   cometspr = cupid.sprite("sprites/comet.png")
   armoredspr = cupid.sprite("sprites/armored.png")
-  
-  
+  splitSpr = cupid.sprite("sprites/splitter.png")
+  fragspr = cupid.sprite("sprites/fragment.png")
+  explspr = cupid.sprite("sprites/explode.png")
+
   P.ang = 0
 
   P.hp = P.maxhp
@@ -247,11 +260,11 @@ function love.load()
 
   B.avl = {}
   C.avl = {}
+  expls = {}
   G.stopt = 0
 end
 
 function love.update(dt)
-  dt = dt * 3
   P.ang = P.ang + math.rad(24) * dt
 
   if (P.hp == 0) then
@@ -287,7 +300,6 @@ function love.update(dt)
     end
   end
 
-
   -- Enemy removal
   for i = #C.avl, 1, -1 do
     if (C.avl[i][7] == false) then
@@ -308,7 +320,7 @@ function love.update(dt)
   -- Rotate the sprites
   for i = 1, #C.avl do
     local typ = C.avl[i][5]
-    if (typ == 1 or typ == 3) then
+    if (typ == 1 or typ == 3 or typ == 4 or typ == 5) then
       C.avl[i][8] = C.avl[i][8] + C.avl[i][9] * dt
     end
   end
@@ -321,7 +333,6 @@ function love.update(dt)
     local ang = G.ang + math.pi * (2 / 3) * (cur - 1)
     local x = P.x + P.orad * math.cos(ang)
     local y = P.y + P.orad * math.sin(ang)
-
 
     -- x, y, vx, vy, typ, state
     if (cur == 2) then
@@ -377,6 +388,7 @@ function love.update(dt)
 
     if (C.avl[i][7] and len - C[C.avl[i][5]].rad <= P.rad) then
       P.hp = math.max(0, P.hp - C[C.avl[i][5]].dmg)
+      expl(C.avl[i][1], C.avl[i][2])
       C.avl[i][7] = false
     end
   end
@@ -409,23 +421,37 @@ function love.update(dt)
                 local nx = dx / len
                 local ny = dy / len
                 for k = -1, 1, 2 do
-                  local fx = sx + (-ny * 14 * k)
-                  local fy = sy + (nx * 14 * k)
+                  local fx = sx + (-ny * 20 * k)
+                  local fy = sy + (nx * 20 * k)
                   local fdx = P.x - fx
                   local fdy = P.y - fy
                   local flen = math.sqrt(fdx * fdx + fdy * fdy)
                   local fvx = fdx / flen * C[5].v
                   local fvy = fdy / flen * C[5].v
-                  table.insert(C.avl, #C.avl + 1, {fx, fy, fvx, fvy, 5, C[5].hp, true})
+                  local stang = math.random() * math.pi * 2
+                  local vs = math.rad(math.random(40, 90))
+                  if math.random(1, 2) == 2 then
+                    vs = -vs
+                  end
+                  table.insert(C.avl, #C.avl + 1, {fx, fy, fvx, fvy, 5, C[5].hp, true, stang, vs})
                 end
               end
               U.score = U.score + C[C.avl[j][5]].score
+              expl(C.avl[j][1], C.avl[j][2])
               C.avl[j][7] = false
             end
           end
           break
         end
       end
+    end
+  end
+
+  -- expls
+  for i = #expls, 1, -1 do
+    expls[i][3] = expls[i][3] + dt
+    if expls[i][3] >= 0.35 then
+      table.remove(expls, i)
     end
   end
 
@@ -481,15 +507,6 @@ function love.draw()
   -- Orbit
   love.graphics.setColor(P.ocol)
   love.graphics.circle("line", P.x, P.y, P.orad)
-
-  -- Print Debugs
-  -- for i = 1, 3 do
-  --   local cd = (math.floor(G.cd[i] * 100)) / 100
-  --   love.graphics.print("Gun " .. i .. ": " .. cd, 0, (i - 1) * 20)
-  -- end
-
-  -- love.graphics.print("Planet HP: " .. P.hp, 0, 60)
-  -- love.graphics.print("Score: " .. U.score, 0, 80)
 
   -- Guns
   for i = 1, 3 do
@@ -619,11 +636,55 @@ function love.draw()
         16,
         16
       )
-    else
-      love.graphics.setColor(C[typ].col)
-      love.graphics.circle("fill", C.avl[i][1], C.avl[i][2], C[typ].rad)
+    elseif (typ == 4) then
+      love.graphics.setColor(1, 1, 1)
+      local mul = (C[4].rad * 2) / splitSpr.width
+      love.graphics.draw(
+        splitSpr.image,
+        splitSpr.quads[1],
+        C.avl[i][1],
+        C.avl[i][2],
+        C.avl[i][8],
+        mul,
+        mul,
+        16,
+        16
+      )
+    elseif (typ == 5) then
+      love.graphics.setColor(1, 1, 1)
+      local mul = 1.8
+      love.graphics.draw(
+        fragspr.image,
+        fragspr.quads[1],
+        C.avl[i][1],
+        C.avl[i][2],
+        C.avl[i][8],
+        mul,
+        mul,
+        16,
+        16
+      )
     end
   end
+
+  -- expls
+  for i = 1, #expls do
+    local p = expls[i][3] / 0.35
+    local mul = (0.8 + p * 2.4) * (expls[i][4] or 1)
+    love.graphics.setColor(1, 1, 1, 1 - p)
+    love.graphics.draw(
+      explspr.image,
+      explspr.quads[1],
+      expls[i][1],
+      expls[i][2],
+      0,
+      mul,
+      mul,
+      16,
+      16
+    )
+  end
+  love.graphics.setColor(1, 1, 1, 1)
 
   -- HUD
 
@@ -677,7 +738,7 @@ function love.keypressed(key)
     return
   end
 
-  -- Chnage active Gun
+  -- Change active Gun
   if (key == "e") then
     G.cur = (G.cur % 3) + 1
   end
@@ -697,7 +758,5 @@ function love.keypressed(key)
   if (key == "3") then
     G.cur = 3
   end
-
-  -- Debugging
 
 end
